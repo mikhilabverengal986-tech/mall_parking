@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 import qrcode
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.urls import reverse
 from PIL import Image, ImageDraw, ImageFont
@@ -79,11 +80,12 @@ def generate_vehicle_qr_sticker(vehicle, request=None) -> str:
     with no shop, vehicle, or owner text, and save it to vehicle.qr_code.
     """
     verify_path = reverse('verify_vehicle', args=[vehicle.qr_token])
-    verify_url = (
-        request.build_absolute_uri(verify_path)
-        if request is not None
-        else verify_path
-    )
+    base_url = getattr(
+        settings,
+        'PUBLIC_BASE_URL',
+        'https://mikhilab.pythonanywhere.com',
+    ).rstrip('/')
+    verify_url = f'{base_url}{verify_path}'
 
     width = 600
     height = 620

@@ -1,26 +1,28 @@
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 
-from parking.models import UserProfile
+from parking.models import SecurityPinConfig, UserProfile
 
 
 class Command(BaseCommand):
-    help = 'Ensure a default superuser (admin / admin123) exists for Mall Management.'
+    help = 'Ensure default superuser (spacemall / spacemall123) and Gate PIN config exist.'
 
     def handle(self, *args, **options):
         user, created = User.objects.get_or_create(
-            username='admin',
+            username='spacemall',
             defaults={
-                'email': 'admin@mallparking.local',
+                'email': 'spacemall@mallparking.local',
                 'is_staff': True,
                 'is_superuser': True,
             },
         )
         if created:
-            user.set_password('admin123')
+            user.set_password('spacemall123')
             user.save()
             self.stdout.write(
-                self.style.SUCCESS('Created default superuser "admin" (password: admin123).')
+                self.style.SUCCESS(
+                    'Created default superuser "spacemall" (password: spacemall123).'
+                )
             )
         else:
             updated = False
@@ -31,7 +33,7 @@ class Command(BaseCommand):
                 updated = True
             self.stdout.write(
                 self.style.NOTICE(
-                    'Default superuser "admin" already exists'
+                    'Default superuser "spacemall" already exists'
                     + (' (permissions ensured).' if updated else '.')
                 )
             )
@@ -40,3 +42,4 @@ class Command(BaseCommand):
             user=user,
             defaults={'role': UserProfile.Role.ADMIN},
         )
+        SecurityPinConfig.get_active_config()

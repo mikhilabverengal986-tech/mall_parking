@@ -81,11 +81,17 @@
         </div>
     {% endif %}
 
-    <div class="text-center pt-2">
-        <a href="{% url 'security_dashboard' %}"
-           class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700 transition">
-            &larr; Back to Security Dashboard
-        </a>
-    </div>
+    {% if user.is_authenticated %}
+        <div class="text-center pt-2">
+            <a href="{% url 'security_dashboard' %}"
+               class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700 transition">
+                &larr; Back to Security Dashboard
+            </a>
+        </div>
+    {% else %}
+        <p class="text-center text-xs text-slate-500 pt-1">
+            Device authorized via Security Gate PIN.
+        </p>
+    {% endif %}
 </div>
 {% endblock %}

@@ -14,6 +14,38 @@
         </a>
     </div>
 
+    <!-- Security Gate PIN Card -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <h2 class="text-base font-semibold text-slate-900">Security Gate PIN</h2>
+                <span class="inline-flex items-center rounded-md bg-indigo-50 px-2.5 py-0.5 text-xs font-mono font-bold text-indigo-700">
+                    Current: {{ gate_pin_config.pin }}
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">
+                Guards enter this PIN once on their mobile browser when scanning QR codes. Changing it requires devices to re-enter the new PIN.
+            </p>
+        </div>
+        <form method="post" action="{% url 'update_gate_pin' %}" class="flex items-center gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <label for="manage-gate-pin" class="sr-only">New Gate PIN</label>
+            <input id="manage-gate-pin"
+                   type="text"
+                   name="pin"
+                   value="{{ gate_pin_config.pin }}"
+                   minlength="4"
+                   maxlength="20"
+                   required
+                   class="w-36 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+            <button type="submit"
+                    class="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition whitespace-nowrap">
+                Update PIN
+            </button>
+        </form>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <!-- Create Security Guard Form -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">

@@ -38,6 +38,38 @@
         </div>
     </div>
 
+    <!-- Security Gate PIN Configuration -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-slate-900">Security Gate PIN</h2>
+                <span class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-mono font-bold text-indigo-700">
+                    Current: {{ gate_pin_config.pin }}
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Guards enter this PIN once on their phone when scanning QR stickers. Updating it invalidates previously remembered devices.
+            </p>
+        </div>
+        <form method="post" action="{% url 'update_gate_pin' %}" class="flex items-center gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <label for="dashboard-gate-pin" class="sr-only">New Gate PIN</label>
+            <input id="dashboard-gate-pin"
+                   type="text"
+                   name="pin"
+                   value="{{ gate_pin_config.pin }}"
+                   minlength="4"
+                   maxlength="20"
+                   required
+                   class="w-36 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+            <button type="submit"
+                    class="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition whitespace-nowrap">
+                Update PIN
+            </button>
+        </form>
+    </div>
+
     <!-- Search & Filter Bar -->
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
         <form method="get" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -224,7 +256,7 @@
                                     {{ scan.scanned_by.get_full_name|default:scan.scanned_by.username }}
                                     <span class="text-xs text-slate-400">({{ scan.scanned_by.username }})</span>
                                 {% else %}
-                                    <span class="text-slate-400 italic">Deleted user</span>
+                                    <span class="text-slate-600">Gate Security Device (PIN)</span>
                                 {% endif %}
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap">

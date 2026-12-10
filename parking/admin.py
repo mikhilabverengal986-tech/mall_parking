@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import ScanLog, Shop, UserProfile, Vehicle
+from .models import ScanLog, SecurityPinConfig, Shop, UserProfile, Vehicle
 
 
 @admin.register(UserProfile)
@@ -31,3 +31,8 @@ class ScanLogAdmin(admin.ModelAdmin):
     list_filter = ('scanned_at', 'vehicle__shop__floor')
     search_fields = ('vehicle__vehicle_number', 'vehicle__shop__shop_name', 'scanned_by__username')
     readonly_fields = ('vehicle', 'scanned_by', 'scanned_at')
+
+
+@admin.register(SecurityPinConfig)
+class SecurityPinConfigAdmin(admin.ModelAdmin):
+    list_display = ('pin', 'updated_at')

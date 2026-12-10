@@ -6,6 +6,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.crypto import constant_time_compare
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -13,14 +14,17 @@ from .decorators import admin_required, get_user_role, security_required
 from .forms import (
     SecurityGuardCreateForm,
     SecurityGuardEditForm,
+    SecurityPinForm,
     ShopAndVehicleEditForm,
     ShopAndVehicleForm,
     VehicleForm,
 )
-from .models import ScanLog, Shop, UserProfile, Vehicle
+from .models import ScanLog, SecurityPinConfig, Shop, UserProfile, Vehicle
 from .utils import generate_vehicle_qr_sticker
 
 REMEMBER_ME_EXPIRY_SECONDS = 60 * 60 * 24 * 30  # 30 days
+GATE_PIN_COOKIE_NAME = 'mall_gate_pin_token'
+GATE_PIN_COOKIE_MAX_AGE = 60 * 60 * 24 * 365  # 365 days
 
 
 def _redirect_for_role(request, user):
@@ -121,6 +125,8 @@ def admin_dashboard(request):
         'vehicle', 'vehicle__shop', 'scanned_by'
     )[:20]
 
+    gate_pin_config = SecurityPinConfig.get_active_config()
+
     context = {
         'total_shops': Shop.objects.count(),
         'total_vehicles': Vehicle.objects.count(),
@@ -131,6 +137,8 @@ def admin_dashboard(request):
         'vehicles': vehicles,
         'shops_without_vehicles': shops_without_vehicles,
         'recent_scans': recent_scans,
+        'gate_pin_config': gate_pin_config,
+        'gate_pin_form': SecurityPinForm(initial={'pin': gate_pin_config.pin}),
         'floors': floors,
         'vehicle_types': Vehicle.VehicleType.choices,
         'query': query,
@@ -262,13 +270,57 @@ def security_dashboard(request):
     )
 
 
-@security_required
+def _has_valid_gate_access(request) -> bool:
+    """Allow access if user has Security/Admin session OR a valid Gate PIN cookie."""
+    if request.user.is_authenticated:
+        role = get_user_role(request.user)
+        if role in (UserProfile.Role.SECURITY, UserProfile.Role.ADMIN) or request.user.is_superuser:
+            return True
+
+    gate_pin_config = SecurityPinConfig.get_active_config()
+    return gate_pin_config.is_valid_cookie(request.COOKIES.get(GATE_PIN_COOKIE_NAME))
+
+
 def verify_vehicle(request, qr_token):
-    """Verify a scanned QR token for Security/Admin personnel and record a scan log."""
+    """
+    Verify a scanned QR token.
+
+    Prompts for the Security Gate PIN when opened without an active Security/Admin
+    session or valid device PIN cookie, then remembers the device for 365 days.
+    """
+    gate_pin_config = SecurityPinConfig.get_active_config()
+
+    if not _has_valid_gate_access(request):
+        error = ''
+        if request.method == 'POST':
+            entered_pin = request.POST.get('pin', '').strip()
+            if entered_pin and constant_time_compare(entered_pin, gate_pin_config.pin):
+                response = redirect('verify_vehicle', qr_token=qr_token)
+                response.set_cookie(
+                    GATE_PIN_COOKIE_NAME,
+                    gate_pin_config.make_cookie_token(),
+                    max_age=GATE_PIN_COOKIE_MAX_AGE,
+                    httponly=True,
+                    samesite='Lax',
+                )
+                return response
+            error = 'Incorrect Security Gate PIN. Please try again.'
+
+        return render(
+            request,
+            'parking/verify_pin.html',
+            {
+                'error': error,
+            },
+        )
+
     vehicle = Vehicle.objects.select_related('shop').filter(qr_token=qr_token).first()
     whatsapp_url = ''
     if vehicle:
-        ScanLog.objects.create(vehicle=vehicle, scanned_by=request.user)
+        ScanLog.objects.create(
+            vehicle=vehicle,
+            scanned_by=request.user if request.user.is_authenticated else None,
+        )
         if vehicle.shop.phone_number:
             digits = re.sub(r'\D', '', vehicle.shop.phone_number)
             if digits:
@@ -297,6 +349,7 @@ def manage_security(request):
         )
         return redirect('manage_security')
 
+    gate_pin_config = SecurityPinConfig.get_active_config()
     security_profiles = (
         UserProfile.objects.select_related('user')
         .filter(role=UserProfile.Role.SECURITY)
@@ -308,8 +361,37 @@ def manage_security(request):
         {
             'form': form,
             'security_profiles': security_profiles,
+            'gate_pin_config': gate_pin_config,
+            'gate_pin_form': SecurityPinForm(initial={'pin': gate_pin_config.pin}),
         },
     )
+
+
+@admin_required
+@require_POST
+def update_gate_pin(request):
+    """Update the global Security Gate PIN from Admin Dashboard or Manage Security page."""
+    form = SecurityPinForm(request.POST)
+    next_url = request.POST.get('next', '')
+    redirect_target = (
+        next_url
+        if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()})
+        else reverse('admin_dashboard')
+    )
+
+    if form.is_valid():
+        config = SecurityPinConfig.get_active_config()
+        config.pin = form.cleaned_data['pin']
+        config.save()
+        messages.success(
+            request,
+            f'Security Gate PIN updated to "{config.pin}". Devices will be prompted for the new PIN on their next scan.',
+        )
+    else:
+        for err in form.errors.get('pin', []):
+            messages.error(request, err)
+
+    return redirect(redirect_target)
 
 
 @admin_required

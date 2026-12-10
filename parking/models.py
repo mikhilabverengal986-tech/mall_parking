@@ -1,9 +1,11 @@
 import uuid
 
 from django.contrib.auth.models import User
+from django.core import signing
 from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from django.utils.crypto import constant_time_compare
 
 
 class UserProfile(models.Model):
@@ -120,6 +122,7 @@ class ScanLog(models.Model):
         User,
         on_delete=models.SET_NULL,
         null=True,
+        blank=True,
         related_name='scan_logs',
     )
     scanned_at = models.DateTimeField(auto_now_add=True)
@@ -128,5 +131,41 @@ class ScanLog(models.Model):
         ordering = ['-scanned_at']
 
     def __str__(self) -> str:
-        scanner = self.scanned_by.username if self.scanned_by else 'Unknown'
+        scanner = self.scanned_by.username if self.scanned_by else 'Gate PIN Device'
         return f'{self.vehicle.vehicle_number} scanned by {scanner}'
+
+
+class SecurityPinConfig(models.Model):
+    """Stores the configurable Security Gate PIN used for QR scan verification."""
+
+    pin = models.CharField(max_length=20, default='1234')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Security Gate PIN Config'
+        verbose_name_plural = 'Security Gate PIN Config'
+
+    def __str__(self) -> str:
+        return f'Gate PIN (updated {self.updated_at:%Y-%m-%d %H:%M})'
+
+    @classmethod
+    def get_active_config(cls) -> 'SecurityPinConfig':
+        config, _ = cls.objects.get_or_create(pk=1, defaults={'pin': '1234'})
+        return config
+
+    def _expected_payload(self) -> str:
+        return f'gate_pin:{self.pk}:{self.pin}'
+
+    def make_cookie_token(self) -> str:
+        return signing.Signer(salt='mall-parking-gate-pin').sign(
+            self._expected_payload()
+        )
+
+    def is_valid_cookie(self, token: str | None) -> bool:
+        if not token:
+            return False
+        try:
+            unsigned = signing.Signer(salt='mall-parking-gate-pin').unsign(token)
+        except signing.BadSignature:
+            return False
+        return constant_time_compare(unsigned, self._expected_payload())

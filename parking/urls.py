@@ -14,6 +14,7 @@ urlpatterns = [
     path('vehicles/<int:vehicle_id>/delete/', views.delete_vehicle, name='delete_vehicle'),
     path('security/', views.security_dashboard, name='security_dashboard'),
     path('security/manage/', views.manage_security, name='manage_security'),
+    path('security/pin/update/', views.update_gate_pin, name='update_gate_pin'),
     path(
         'security/manage/<int:user_id>/edit/',
         views.edit_security_guard,

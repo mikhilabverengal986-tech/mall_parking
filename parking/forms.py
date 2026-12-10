@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 
-from .models import Shop, UserProfile, Vehicle
+from .models import SecurityPinConfig, Shop, UserProfile, Vehicle
 from .utils import generate_vehicle_qr_sticker
 
 INPUT_CSS = (
@@ -348,3 +348,26 @@ class SecurityGuardEditForm(forms.Form):
             },
         )
         return self.guard_user
+
+
+class SecurityPinForm(forms.Form):
+    """Form for Mall Management (ADMIN) to configure the Security Gate PIN."""
+
+    pin = forms.CharField(
+        min_length=4,
+        max_length=20,
+        label='Security Gate PIN',
+        widget=forms.TextInput(
+            attrs={
+                'class': INPUT_CSS,
+                'placeholder': 'e.g. 1234',
+                'autocomplete': 'off',
+            }
+        ),
+    )
+
+    def clean_pin(self):
+        pin = self.cleaned_data['pin'].strip()
+        if len(pin) < 4:
+            raise forms.ValidationError('PIN must be at least 4 characters.')
+        return pin

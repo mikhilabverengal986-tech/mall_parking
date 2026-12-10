@@ -1,6 +1,7 @@
 import shutil
 import tempfile
 import uuid
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib import admin
@@ -11,7 +12,8 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .models import ScanLog, Shop, UserProfile, Vehicle
+from .models import ScanLog, SecurityPinConfig, Shop, UserProfile, Vehicle
+from .utils import generate_vehicle_qr_sticker
 
 
 class UserProfileSignalTests(TestCase):
@@ -302,24 +304,64 @@ class SecurityAndVerificationTests(TestCase):
     def tearDown(self):
         shutil.rmtree(self.temp_media, ignore_errors=True)
 
-    def test_verify_vehicle_requires_login_and_redirects_with_next(self):
+    def test_verify_vehicle_prompts_gate_pin_and_remembers_device(self):
         verify_url = reverse('verify_vehicle', args=[self.vehicle.qr_token])
-        resp = self.client.get(verify_url)
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, f'{reverse("login")}?next={verify_url}')
 
-    def test_verify_vehicle_blocks_unauthorized_user_without_leaking_details(self):
+        # Without session or PIN cookie -> shows Gate PIN prompt, leaks no shop/owner details
+        resp = self.client.get(verify_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Enter Security Gate PIN')
+        self.assertNotContains(resp, 'Spice Bazaar')
+        self.assertNotContains(resp, 'Arjun Nair')
+        self.assertNotContains(resp, '98765')
+
+        # Unauthorized logged-in user without PIN cookie also cannot see vehicle details
         self.client.login(username='outsider', password='password123')
-        resp = self.client.get(reverse('verify_vehicle', args=[self.vehicle.qr_token]))
-        self.assertEqual(resp.status_code, 403)
-        self.assertContains(
-            resp,
-            'Access Denied: Authorized Mall Security Personnel Only',
-            status_code=403,
+        outsider_resp = self.client.get(verify_url)
+        self.assertEqual(outsider_resp.status_code, 200)
+        self.assertContains(outsider_resp, 'Enter Security Gate PIN')
+        self.assertNotContains(outsider_resp, 'Spice Bazaar')
+        self.client.post(reverse('logout'))
+
+        # Wrong PIN -> rejected without leaking details
+        bad_pin_resp = self.client.post(verify_url, {'pin': '9999'})
+        self.assertEqual(bad_pin_resp.status_code, 200)
+        self.assertContains(bad_pin_resp, 'Incorrect Security Gate PIN')
+        self.assertNotContains(bad_pin_resp, 'Spice Bazaar')
+
+        # Correct default PIN (1234) -> sets 365-day cookie and reveals card + logs scan
+        good_pin_resp = self.client.post(verify_url, {'pin': '1234'})
+        self.assertRedirects(good_pin_resp, verify_url, fetch_redirect_response=False)
+        self.assertIn('mall_gate_pin_token', self.client.cookies)
+        self.assertEqual(
+            self.client.cookies['mall_gate_pin_token']['max-age'],
+            60 * 60 * 24 * 365,
         )
-        self.assertNotContains(resp, 'Spice Bazaar', status_code=403)
-        self.assertNotContains(resp, 'Arjun Nair', status_code=403)
-        self.assertNotContains(resp, '98765', status_code=403)
+
+        verified_resp = self.client.get(verify_url)
+        self.assertEqual(verified_resp.status_code, 200)
+        self.assertContains(verified_resp, 'AUTHORIZED SHOP VEHICLE')
+        self.assertContains(verified_resp, 'Spice Bazaar')
+        self.assertEqual(ScanLog.objects.filter(vehicle=self.vehicle, scanned_by__isnull=True).count(), 1)
+
+        # Admin updates Gate PIN -> previous device cookie is invalidated
+        admin_client = self.client_class()
+        admin_client.login(username='admin_mgr', password='password123')
+        pin_update = admin_client.post(
+            reverse('update_gate_pin'),
+            {'pin': '5678', 'next': reverse('admin_dashboard')},
+        )
+        self.assertRedirects(pin_update, reverse('admin_dashboard'))
+        self.assertEqual(SecurityPinConfig.get_active_config().pin, '5678')
+
+        reprompt_resp = self.client.get(verify_url)
+        self.assertContains(reprompt_resp, 'Enter Security Gate PIN')
+        self.assertNotContains(reprompt_resp, 'Spice Bazaar')
+
+        # Entering new PIN authorizes again
+        self.client.post(verify_url, {'pin': '5678'}, follow=True)
+        reverified_resp = self.client.get(verify_url)
+        self.assertContains(reverified_resp, 'AUTHORIZED SHOP VEHICLE')
 
     def test_verify_vehicle_displays_details_call_and_whatsapp_for_security(self):
         self.client.login(username='guard_one', password='password123')
@@ -516,10 +558,19 @@ class PolishAndScanLogTests(TestCase):
     def test_ensure_default_admin_command_is_idempotent(self):
         call_command('ensure_default_admin')
         call_command('ensure_default_admin')
-        default_admin = User.objects.get(username='admin')
+        default_admin = User.objects.get(username='spacemall')
         self.assertTrue(default_admin.is_superuser)
-        self.assertTrue(default_admin.check_password('admin123'))
+        self.assertTrue(default_admin.check_password('spacemall123'))
         self.assertEqual(default_admin.profile.role, UserProfile.Role.ADMIN)
+
+    def test_qr_code_encodes_full_live_pythonanywhere_url(self):
+        with override_settings(MEDIA_ROOT=self.temp_media):
+            with patch('parking.utils.qrcode.QRCode.add_data') as mock_add_data:
+                generate_vehicle_qr_sticker(self.vehicle)
+                expected_url = (
+                    f'https://mikhilab.pythonanywhere.com/verify/{self.vehicle.qr_token}/'
+                )
+                mock_add_data.assert_called_once_with(expected_url)
 
 
 class BrandingAndProductionConfigTests(TestCase):
