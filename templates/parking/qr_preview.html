@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+
+{% block title %}QR Sticker | {{ vehicle.vehicle_number }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    @media print {
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        body {
+            background: #ffffff !important;
+        }
+        main {
+            max-width: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        .no-print {
+            display: none !important;
+        }
+        #printable-sticker-wrapper {
+            box-shadow: none !important;
+            border: none !important;
+            background: transparent !important;
+            padding: 0 !important;
+            margin: 0 auto !important;
+            display: flex !important;
+            justify-content: center !important;
+            align-items: center !important;
+        }
+        #printable-sticker-img {
+            max-height: 90vh;
+            width: auto;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6">
+    <div class="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">QR Parking Sticker</h1>
+            <p class="text-sm text-slate-500 mt-0.5">
+                {{ vehicle.shop.shop_name }} ({{ vehicle.shop.floor }} Floor) &middot; {{ vehicle.vehicle_number }}
+            </p>
+        </div>
+        <a href="{% url 'admin_dashboard' %}" class="text-sm font-medium text-slate-600 hover:text-slate-900">
+            &larr; Back to Dashboard
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+        <!-- Printable Sticker Preview (Sticker only, no vehicle/shop text) -->
+        <div id="printable-sticker-wrapper" class="bg-slate-100/70 rounded-[28px] border border-slate-200 p-4 flex items-center justify-center">
+            {% if vehicle.qr_code %}
+                <img id="printable-sticker-img"
+                     src="{{ vehicle.qr_code.url }}"
+                     alt="Space Mall Parking QR Sticker"
+                     class="w-full max-w-[340px] h-auto rounded-[28px] shadow-md">
+            {% else %}
+                <p class="no-print text-sm text-slate-500 py-12">QR sticker is not available.</p>
+            {% endif %}
+        </div>
+
+        <!-- Admin Reference & Actions (Hidden on Print) -->
+        <div class="no-print bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+            <div>
+                <h2 class="text-base font-semibold text-slate-900">Vehicle & Shop Summary</h2>
+                <dl class="mt-3 space-y-2.5 text-sm">
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">Shop Name</dt>
+                        <dd class="font-medium text-slate-900 text-right">{{ vehicle.shop.shop_name }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">Floor</dt>
+                        <dd class="font-medium text-slate-900 text-right">{{ vehicle.shop.floor }} Floor</dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">Owner</dt>
+                        <dd class="font-medium text-slate-900 text-right">{{ vehicle.shop.owner_name }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">Vehicle Number</dt>
+                        <dd class="font-mono font-semibold text-slate-900 text-right">{{ vehicle.vehicle_number }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">Vehicle Type</dt>
+                        <dd class="font-medium text-slate-900 text-right">{{ vehicle.get_vehicle_type_display }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 space-y-3">
+                {% if vehicle.qr_code %}
+                    <a href="{{ vehicle.qr_code.url }}"
+                       download="qr_{{ vehicle.vehicle_number }}.png"
+                       class="w-full inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition">
+                        Download PNG
+                    </a>
+                {% endif %}
+                <button type="button"
+                        onclick="window.print()"
+                        class="w-full inline-flex items-center justify-center rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition">
+                    Print Sticker
+                </button>
+                <a href="{% url 'add_vehicle' vehicle.shop.pk %}"
+                   class="w-full inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 transition">
+                    Add Another Vehicle to Shop
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

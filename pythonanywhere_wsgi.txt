@@ -1,0 +1,52 @@
+================================================================================
+1. PYTHONANYWHERE WSGI CONFIGURATION FILE
+   Paste this entire Python snippet into your PythonAnywhere Web tab -> WSGI
+   configuration file (replacing its default contents), and replace
+   YOUR_USERNAME with your PythonAnywhere username.
+================================================================================
+
+import os
+import sys
+
+# Path to your uploaded Django project root
+path = '/home/YOUR_USERNAME/mall_parking'
+if path not in sys.path:
+    sys.path.insert(0, path)
+
+# Django settings & production environment variables
+os.environ['DJANGO_SETTINGS_MODULE'] = 'config.settings'
+os.environ['DJANGO_DEBUG'] = 'False'
+os.environ['DJANGO_SECRET_KEY'] = 'change-this-to-a-long-random-secret-key-in-production'
+os.environ['DJANGO_ALLOWED_HOSTS'] = 'YOUR_USERNAME.pythonanywhere.com'
+os.environ['DJANGO_CSRF_TRUSTED_ORIGINS'] = 'https://YOUR_USERNAME.pythonanywhere.com'
+os.environ['MALL_NAME'] = 'Space Mall'
+
+from django.core.wsgi import get_wsgi_application
+application = get_wsgi_application()
+
+
+================================================================================
+2. PYTHONANYWHERE BASH CONSOLE COMMANDS (run after uploading deploy.zip to ~)
+================================================================================
+
+1) Unzip deploy.zip into ~/mall_parking and enter the folder:
+mkdir -p ~/mall_parking && unzip -o ~/deploy.zip -d ~/mall_parking && cd ~/mall_parking
+
+2) Create a virtual environment and install dependencies:
+python3.12 -m venv venv && source venv/bin/activate && pip install -r requirements.txt
+
+3) Apply any pending migrations and collect static files:
+python manage.py migrate && python manage.py collectstatic --noinput
+
+4) Run Django system checks (and confirm default admin exists):
+python manage.py check && python manage.py ensure_default_admin
+
+
+================================================================================
+3. PYTHONANYWHERE WEB TAB SETTINGS (quick checklist)
+================================================================================
+- Virtualenv:   /home/YOUR_USERNAME/mall_parking/venv
+- Static files: URL = /static/   -> Directory = /home/YOUR_USERNAME/mall_parking/staticfiles
+- Media files:  URL = /media/    -> Directory = /home/YOUR_USERNAME/mall_parking/media
+- Click "Reload YOUR_USERNAME.pythonanywhere.com"
+================================================================================

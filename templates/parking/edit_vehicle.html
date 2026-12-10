@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+
+{% block title %}Edit Vehicle & Shop | {{ MALL_NAME }} Parking{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-6 flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">Edit Shop & Vehicle</h1>
+            <p class="text-sm text-slate-500 mt-1">
+                Update details for <span class="font-mono font-semibold text-slate-700">{{ vehicle.vehicle_number }}</span>. Changing the vehicle number automatically regenerates its QR code.
+            </p>
+        </div>
+        <a href="{% url 'admin_dashboard' %}" class="text-sm font-medium text-slate-600 hover:text-slate-900">
+            &larr; Back to Dashboard
+        </a>
+    </div>
+
+    <form method="post" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <div>
+            <h2 class="text-base font-semibold text-slate-900 pb-2 border-b border-slate-100 mb-4">
+                Shop Information
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="sm:col-span-2">
+                    <label for="{{ form.shop_name.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">
+                        {{ form.shop_name.label }}
+                    </label>
+                    {{ form.shop_name }}
+                    {% if form.shop_name.errors %}
+                        <p class="mt-1 text-xs text-rose-600">{{ form.shop_name.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label for="{{ form.floor.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">
+                        {{ form.floor.label }}
+                    </label>
+                    {{ form.floor }}
+                    {% if form.floor.errors %}
+                        <p class="mt-1 text-xs text-rose-600">{{ form.floor.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label for="{{ form.owner_name.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">
+                        {{ form.owner_name.label }}
+                    </label>
+                    {{ form.owner_name }}
+                    {% if form.owner_name.errors %}
+                        <p class="mt-1 text-xs text-rose-600">{{ form.owner_name.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label for="{{ form.phone_number.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">
+                        {{ form.phone_number.label }}
+                    </label>
+                    {{ form.phone_number }}
+                    {% if form.phone_number.errors %}
+                        <p class="mt-1 text-xs text-rose-600">{{ form.phone_number.errors.0 }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <h2 class="text-base font-semibold text-slate-900 pb-2 border-b border-slate-100 mb-4">
+                Vehicle Details
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="{{ form.vehicle_number.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">
+                        {{ form.vehicle_number.label }}
+                    </label>
+                    {{ form.vehicle_number }}
+                    {% if form.vehicle_number.errors %}
+                        <p class="mt-1 text-xs text-rose-600">{{ form.vehicle_number.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label for="{{ form.vehicle_type.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">
+                        {{ form.vehicle_type.label }}
+                    </label>
+                    {{ form.vehicle_type }}
+                    {% if form.vehicle_type.errors %}
+                        <p class="mt-1 text-xs text-rose-600">{{ form.vehicle_type.errors.0 }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+            <a href="{% url 'admin_dashboard' %}"
+               class="inline-flex justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 transition">
+                Cancel
+            </a>
+            <button type="submit"
+                    class="inline-flex justify-center rounded-lg bg-indigo-600 hover:bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition">
+                Save Changes
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

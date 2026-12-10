@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block title %}Access Denied | Mall Parking{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto mt-8">
+    <div class="bg-white rounded-2xl border-2 border-rose-500 shadow-sm overflow-hidden">
+        <div class="bg-rose-600 text-white px-6 py-5 text-center">
+            <p class="text-xs font-semibold uppercase tracking-wider text-rose-100">Restricted Resource</p>
+            <h1 class="text-xl font-extrabold mt-1">Access Denied: Authorized Mall Security Personnel Only</h1>
+        </div>
+        <div class="p-6 text-center space-y-4">
+            <p class="text-sm text-slate-600">
+                Your account does not have permission to view vehicle passes or shop owner contact details.
+            </p>
+            <a href="{% url 'home' %}"
+               class="inline-flex items-center justify-center rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white transition">
+                Return Home
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

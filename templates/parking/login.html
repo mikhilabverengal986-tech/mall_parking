@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+
+{% block title %}Login | {{ MALL_NAME }}{% endblock %}
+
+{% block content %}
+<div class="min-h-[70vh] flex items-center justify-center px-2">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+        <div class="text-center mb-6">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-600 text-white font-extrabold text-lg mb-3">
+                MP
+            </div>
+            <h1 class="text-2xl font-bold text-slate-900">Sign in to {{ MALL_NAME }}</h1>
+            <p class="text-sm text-slate-500 mt-1">{{ MALL_NAME }} Management & Security Portal</p>
+        </div>
+
+        {% if form.non_field_errors %}
+            <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+                {% for error in form.non_field_errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <form method="post" class="space-y-4">
+            {% csrf_token %}
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+
+            <div>
+                <label for="{{ form.username.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">
+                    Username
+                </label>
+                <input type="text"
+                       name="{{ form.username.html_name }}"
+                       id="{{ form.username.id_for_label }}"
+                       value="{{ form.username.value|default:'' }}"
+                       required
+                       autofocus
+                       class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                       placeholder="Enter your username">
+                {% if form.username.errors %}
+                    <p class="mt-1 text-xs text-rose-600">{{ form.username.errors.0 }}</p>
+                {% endif %}
+            </div>
+
+            <div>
+                <label for="{{ form.password.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">
+                    Password
+                </label>
+                <input type="password"
+                       name="{{ form.password.html_name }}"
+                       id="{{ form.password.id_for_label }}"
+                       required
+                       class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                       placeholder="Enter your password">
+                {% if form.password.errors %}
+                    <p class="mt-1 text-xs text-rose-600">{{ form.password.errors.0 }}</p>
+                {% endif %}
+            </div>
+
+            <div class="flex items-center justify-between">
+                <label for="remember-me" class="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
+                    <input id="remember-me"
+                           type="checkbox"
+                           name="remember_me"
+                           value="on"
+                           checked
+                           class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                    <span>Keep me signed in (30 days)</span>
+                </label>
+            </div>
+
+            <button type="submit"
+                    class="w-full rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition">
+                Sign In
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

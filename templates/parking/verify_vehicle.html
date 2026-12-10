@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+
+{% block title %}Verify Vehicle | Mall Parking{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto space-y-4">
+    {% if vehicle %}
+        <div class="bg-white rounded-2xl border-2 {% if is_valid %}border-emerald-500{% else %}border-rose-500{% endif %} shadow-md overflow-hidden">
+            <!-- Status Banner -->
+            <div class="{% if is_valid %}bg-emerald-600{% else %}bg-rose-600{% endif %} text-white px-6 py-5 text-center">
+                <p class="text-xs font-semibold uppercase tracking-widest {% if is_valid %}text-emerald-100{% else %}text-rose-100{% endif %}">
+                    Verification Result
+                </p>
+                <h1 class="text-xl sm:text-2xl font-extrabold mt-1 tracking-tight">
+                    {% if is_valid %}
+                        AUTHORIZED SHOP VEHICLE
+                    {% else %}
+                        INACTIVE / REVOKED
+                    {% endif %}
+                </h1>
+            </div>
+
+            <!-- Vehicle Highlight -->
+            <div class="px-6 py-5 text-center bg-slate-50 border-b border-slate-200">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Vehicle Number</p>
+                <p class="text-3xl sm:text-4xl font-mono font-extrabold text-slate-900 tracking-wide mt-1">
+                    {{ vehicle.vehicle_number }}
+                </p>
+                <span class="inline-flex mt-2 items-center rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-800">
+                    {{ vehicle.get_vehicle_type_display }}
+                </span>
+            </div>
+
+            <!-- Shop & Owner Details -->
+            <div class="p-6 space-y-4 text-sm">
+                <dl class="space-y-3">
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Shop Name</dt>
+                        <dd class="font-semibold text-slate-900 text-right">{{ vehicle.shop.shop_name }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Floor</dt>
+                        <dd class="font-semibold text-slate-900 text-right">{{ vehicle.shop.floor }}</dd>
+                    </div>
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Owner Name</dt>
+                        <dd class="font-semibold text-slate-900 text-right">{{ vehicle.shop.owner_name }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Phone Number</dt>
+                        <dd class="font-mono font-semibold text-slate-900 text-right">{{ vehicle.shop.phone_number }}</dd>
+                    </div>
+                </dl>
+
+                <!-- One-Tap Contact Actions -->
+                <div class="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <a href="tel:{{ vehicle.shop.phone_number }}"
+                       class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-3 text-sm font-bold text-white shadow-sm transition">
+                        <span>Call Owner</span>
+                    </a>
+                    {% if whatsapp_url %}
+                        <a href="{{ whatsapp_url }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-3 text-sm font-bold text-white shadow-sm transition">
+                            <span>WhatsApp Owner</span>
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="bg-white rounded-2xl border-2 border-rose-500 shadow-md overflow-hidden">
+            <div class="bg-rose-600 text-white px-6 py-5 text-center">
+                <p class="text-xs font-semibold uppercase tracking-widest text-rose-100">Verification Result</p>
+                <h1 class="text-xl font-extrabold mt-1">INVALID / UNKNOWN QR PASS</h1>
+            </div>
+            <div class="p-6 text-center text-sm text-slate-600">
+                This QR code does not match any registered mall vehicle.
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="text-center pt-2">
+        <a href="{% url 'security_dashboard' %}"
+           class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700 transition">
+            &larr; Back to Security Dashboard
+        </a>
+    </div>
+</div>
+{% endblock %}
