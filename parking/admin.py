@@ -12,9 +12,9 @@ class UserProfileAdmin(admin.ModelAdmin):
 
 @admin.register(Shop)
 class ShopAdmin(admin.ModelAdmin):
-    list_display = ('shop_name', 'floor', 'owner_name', 'phone_number', 'created_at')
+    list_display = ('shop_name', 'floor', 'owner_name', 'phone_number', 'secondary_phone', 'created_at')
     list_filter = ('floor',)
-    search_fields = ('shop_name', 'owner_name', 'phone_number')
+    search_fields = ('shop_name', 'owner_name', 'phone_number', 'secondary_phone')
 
 
 @admin.register(Vehicle)

@@ -77,7 +77,7 @@
                                 {{ vehicle.shop.shop_name }} ({{ vehicle.shop.floor }} Floor)
                             </p>
                             <p class="text-xs text-slate-500 mt-0.5">
-                                Owner: {{ vehicle.shop.owner_name }} &middot; {{ vehicle.shop.phone_number }}
+                                Owner: {{ vehicle.shop.owner_name }} &middot; {{ vehicle.shop.phone_number }}{% if vehicle.shop.secondary_phone %} &middot; Alt: {{ vehicle.shop.secondary_phone }}{% endif %}
                             </p>
                         </div>
                         <a href="{% url 'verify_vehicle' vehicle.qr_token %}"

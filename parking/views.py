@@ -96,6 +96,7 @@ def admin_dashboard(request):
             Q(shop__shop_name__icontains=query)
             | Q(shop__owner_name__icontains=query)
             | Q(shop__phone_number__icontains=query)
+            | Q(shop__secondary_phone__icontains=query)
             | Q(vehicle_number__icontains=query)
         )
     if selected_floor:
@@ -109,6 +110,7 @@ def admin_dashboard(request):
             Q(shop_name__icontains=query)
             | Q(owner_name__icontains=query)
             | Q(phone_number__icontains=query)
+            | Q(secondary_phone__icontains=query)
         )
     if selected_floor:
         shops_without_vehicles = shops_without_vehicles.filter(floor=selected_floor)
@@ -167,7 +169,7 @@ def register_shop(request):
 def add_vehicle(request, shop_id):
     """Add an additional vehicle to an existing registered shop."""
     shop = get_object_or_404(Shop, pk=shop_id)
-    form = VehicleForm(request.POST or None)
+    form = VehicleForm(request.POST or None, shop=shop)
     if request.method == 'POST' and form.is_valid():
         vehicle = form.save(shop=shop, request=request)
         messages.success(
@@ -271,14 +273,17 @@ def security_dashboard(request):
 
 
 def _has_valid_gate_access(request) -> bool:
-    """Allow access if user has Security/Admin session OR a valid Gate PIN cookie."""
+    """Allow access via valid Gate PIN cookie (no session dependency) or Security/Admin login."""
+    gate_pin_config = SecurityPinConfig.get_active_config()
+    if gate_pin_config.is_valid_cookie(request.COOKIES.get(GATE_PIN_COOKIE_NAME)):
+        return True
+
     if request.user.is_authenticated:
         role = get_user_role(request.user)
         if role in (UserProfile.Role.SECURITY, UserProfile.Role.ADMIN) or request.user.is_superuser:
             return True
 
-    gate_pin_config = SecurityPinConfig.get_active_config()
-    return gate_pin_config.is_valid_cookie(request.COOKIES.get(GATE_PIN_COOKIE_NAME))
+    return False
 
 
 def verify_vehicle(request, qr_token):
@@ -286,20 +291,30 @@ def verify_vehicle(request, qr_token):
     Verify a scanned QR token.
 
     Prompts for the Security Gate PIN when opened without an active Security/Admin
-    session or valid device PIN cookie, then remembers the device for 365 days.
+    session or valid device PIN cookie, then remembers the device via long-lived
+    cookie and versioned localStorage fallback.
     """
     gate_pin_config = SecurityPinConfig.get_active_config()
+    pin_version = gate_pin_config.get_pin_version()
 
     if not _has_valid_gate_access(request):
         error = ''
         if request.method == 'POST':
             entered_pin = request.POST.get('pin', '').strip()
-            if entered_pin and constant_time_compare(entered_pin, gate_pin_config.pin):
+            entered_token = request.POST.get('gate_token', '').strip()
+            pin_matches = bool(
+                entered_pin and constant_time_compare(entered_pin, gate_pin_config.pin)
+            )
+            token_matches = gate_pin_config.is_valid_cookie(entered_token)
+
+            if pin_matches or token_matches:
                 response = redirect('verify_vehicle', qr_token=qr_token)
                 response.set_cookie(
                     GATE_PIN_COOKIE_NAME,
                     gate_pin_config.make_cookie_token(),
                     max_age=GATE_PIN_COOKIE_MAX_AGE,
+                    path='/',
+                    secure=request.is_secure(),
                     httponly=True,
                     samesite='Lax',
                 )
@@ -311,6 +326,7 @@ def verify_vehicle(request, qr_token):
             'parking/verify_pin.html',
             {
                 'error': error,
+                'pin_version': pin_version,
             },
         )
 
@@ -333,6 +349,8 @@ def verify_vehicle(request, qr_token):
             'vehicle': vehicle,
             'is_valid': bool(vehicle and vehicle.is_active),
             'whatsapp_url': whatsapp_url,
+            'gate_pin_version': pin_version,
+            'gate_pin_token': gate_pin_config.make_cookie_token(),
         },
     )
 

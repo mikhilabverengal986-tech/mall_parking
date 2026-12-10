@@ -36,6 +36,12 @@ class ShopAndVehicleForm(forms.Form):
         label='Phone Number',
         widget=forms.TextInput(attrs={'class': INPUT_CSS, 'placeholder': 'e.g. +91 9876543210'}),
     )
+    secondary_phone = forms.CharField(
+        max_length=20,
+        required=False,
+        label='Secondary Phone Number (Optional)',
+        widget=forms.TextInput(attrs={'class': INPUT_CSS, 'placeholder': 'e.g. +91 9123456789'}),
+    )
 
     vehicle_number = forms.CharField(
         max_length=20,
@@ -65,6 +71,7 @@ class ShopAndVehicleForm(forms.Form):
             floor=self.cleaned_data['floor'].strip(),
             owner_name=self.cleaned_data['owner_name'].strip(),
             phone_number=self.cleaned_data['phone_number'].strip(),
+            secondary_phone=(self.cleaned_data.get('secondary_phone') or '').strip() or None,
         )
         vehicle = Vehicle(
             shop=shop,
@@ -80,6 +87,13 @@ class ShopAndVehicleForm(forms.Form):
 class VehicleForm(forms.ModelForm):
     """Form to register an additional vehicle for an existing Shop."""
 
+    secondary_phone = forms.CharField(
+        max_length=20,
+        required=False,
+        label='Secondary Phone Number (Optional)',
+        widget=forms.TextInput(attrs={'class': INPUT_CSS, 'placeholder': 'e.g. +91 9123456789'}),
+    )
+
     class Meta:
         model = Vehicle
         fields = ['vehicle_number', 'vehicle_type']
@@ -89,6 +103,11 @@ class VehicleForm(forms.ModelForm):
             ),
             'vehicle_type': forms.Select(attrs={'class': INPUT_CSS}),
         }
+
+    def __init__(self, *args, shop: Shop | None = None, **kwargs):
+        if shop is not None and 'initial' not in kwargs:
+            kwargs['initial'] = {'secondary_phone': shop.secondary_phone or ''}
+        super().__init__(*args, **kwargs)
 
     def clean_vehicle_number(self):
         vehicle_number = self.cleaned_data['vehicle_number'].strip().upper()
@@ -104,6 +123,10 @@ class VehicleForm(forms.ModelForm):
         vehicle.shop = shop
         vehicle._skip_qr_signal = True
         if commit:
+            new_secondary = (self.cleaned_data.get('secondary_phone') or '').strip() or None
+            if new_secondary != shop.secondary_phone:
+                shop.secondary_phone = new_secondary
+                shop.save(update_fields=['secondary_phone'])
             vehicle.save()
             generate_vehicle_qr_sticker(vehicle, request)
         return vehicle
@@ -132,6 +155,12 @@ class ShopAndVehicleEditForm(forms.Form):
         label='Phone Number',
         widget=forms.TextInput(attrs={'class': INPUT_CSS}),
     )
+    secondary_phone = forms.CharField(
+        max_length=20,
+        required=False,
+        label='Secondary Phone Number (Optional)',
+        widget=forms.TextInput(attrs={'class': INPUT_CSS, 'placeholder': 'e.g. +91 9123456789'}),
+    )
     vehicle_number = forms.CharField(
         max_length=20,
         label='Vehicle Number',
@@ -152,6 +181,7 @@ class ShopAndVehicleEditForm(forms.Form):
                 'floor': self.shop.floor,
                 'owner_name': self.shop.owner_name,
                 'phone_number': self.shop.phone_number,
+                'secondary_phone': self.shop.secondary_phone or '',
                 'vehicle_number': self.vehicle.vehicle_number,
                 'vehicle_type': self.vehicle.vehicle_type,
             }
@@ -175,6 +205,9 @@ class ShopAndVehicleEditForm(forms.Form):
         self.shop.floor = self.cleaned_data['floor'].strip()
         self.shop.owner_name = self.cleaned_data['owner_name'].strip()
         self.shop.phone_number = self.cleaned_data['phone_number'].strip()
+        self.shop.secondary_phone = (
+            (self.cleaned_data.get('secondary_phone') or '').strip() or None
+        )
         self.shop.save()
 
         new_vehicle_number = self.cleaned_data['vehicle_number']

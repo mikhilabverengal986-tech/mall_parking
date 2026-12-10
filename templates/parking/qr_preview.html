@@ -83,6 +83,16 @@
                         <dd class="font-medium text-slate-900 text-right">{{ vehicle.shop.owner_name }}</dd>
                     </div>
                     <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">Primary Phone</dt>
+                        <dd class="font-mono font-medium text-slate-900 text-right">{{ vehicle.shop.phone_number }}</dd>
+                    </div>
+                    {% if vehicle.shop.secondary_phone %}
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-slate-500">Secondary Phone</dt>
+                            <dd class="font-mono font-medium text-slate-900 text-right">{{ vehicle.shop.secondary_phone }}</dd>
+                        </div>
+                    {% endif %}
+                    <div class="flex justify-between gap-4">
                         <dt class="text-slate-500">Vehicle Number</dt>
                         <dd class="font-mono font-semibold text-slate-900 text-right">{{ vehicle.vehicle_number }}</dd>
                     </div>

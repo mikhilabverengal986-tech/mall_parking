@@ -103,7 +103,11 @@ class AdminAndConfigTests(TestCase):
         self.assertIn('Dashboard', adm_html)
         self.assertIn('Register Shop', adm_html)
         self.assertIn('Manage Security Staff', adm_html)
-        self.assertIn('Admin Panel', adm_html)
+        self.assertNotIn('Admin Panel', adm_html)
+
+    def test_admin_url_still_accessible_directly(self):
+        resp = self.client.get('/admin/')
+        self.assertEqual(resp.status_code, 302)
 
 
 class AuthAndWorkflowTests(TestCase):
@@ -156,11 +160,13 @@ class AuthAndWorkflowTests(TestCase):
                     'floor': 'First',
                     'owner_name': 'Jane Doe',
                     'phone_number': '555-9900',
+                    'secondary_phone': '555-7788',
                     'vehicle_number': 'mh12ab1234',
                     'vehicle_type': Vehicle.VehicleType.SUV,
                 },
             )
             shop = Shop.objects.get(shop_name='Book Haven')
+            self.assertEqual(shop.secondary_phone, '555-7788')
             vehicle = Vehicle.objects.get(vehicle_number='MH12AB1234')
             self.assertRedirects(reg_resp, reverse('qr_preview', args=[vehicle.pk]))
             self.assertTrue(bool(vehicle.qr_code))
@@ -177,26 +183,36 @@ class AuthAndWorkflowTests(TestCase):
                 {
                     'vehicle_number': 'mh12cd5678',
                     'vehicle_type': Vehicle.VehicleType.BIKE,
+                    'secondary_phone': '555-7799',
                 },
             )
+            shop.refresh_from_db()
+            self.assertEqual(shop.secondary_phone, '555-7799')
             vehicle2 = Vehicle.objects.get(vehicle_number='MH12CD5678')
             self.assertRedirects(add_resp, reverse('qr_preview', args=[vehicle2.pk]))
 
             preview_resp = self.client.get(reverse('qr_preview', args=[vehicle.pk]))
             self.assertEqual(preview_resp.status_code, 200)
+            self.assertContains(preview_resp, '555-7799')
             self.assertContains(preview_resp, 'Download PNG')
             self.assertContains(preview_resp, 'window.print()')
 
             dash_resp = self.client.get(reverse('admin_dashboard'), {'q': 'MH12CD5678'})
             self.assertEqual(dash_resp.status_code, 200)
             self.assertContains(dash_resp, 'Book Haven')
+            self.assertContains(dash_resp, '555-7799')
             self.assertContains(dash_resp, 'MH12CD5678')
             self.assertNotContains(dash_resp, 'MH12AB1234')
+
+            sec_lookup = self.client.get(reverse('security_dashboard'), {'q': 'MH12AB1234'})
+            self.assertContains(sec_lookup, '555-7799')
 
             verify_resp = self.client.get(reverse('verify_vehicle', args=[vehicle.qr_token]))
             self.assertEqual(verify_resp.status_code, 200)
             self.assertContains(verify_resp, 'AUTHORIZED SHOP VEHICLE')
             self.assertContains(verify_resp, 'MH12AB1234')
+            self.assertContains(verify_resp, 'tel:555-7799')
+            self.assertContains(verify_resp, 'Call Secondary')
 
     def test_edit_and_delete_vehicle_and_shop(self):
         with override_settings(MEDIA_ROOT=self.temp_media):
@@ -237,6 +253,7 @@ class AuthAndWorkflowTests(TestCase):
                     'floor': 'Second',
                     'owner_name': 'New Owner',
                     'phone_number': '9998887777',
+                    'secondary_phone': '8887776666',
                     'vehicle_number': 'mh12new222',
                     'vehicle_type': Vehicle.VehicleType.SUV,
                 },
@@ -248,6 +265,7 @@ class AuthAndWorkflowTests(TestCase):
             self.assertEqual(shop.floor, 'Second')
             self.assertEqual(shop.owner_name, 'New Owner')
             self.assertEqual(shop.phone_number, '9998887777')
+            self.assertEqual(shop.secondary_phone, '8887776666')
             self.assertEqual(vehicle.vehicle_number, 'MH12NEW222')
             self.assertEqual(vehicle.vehicle_type, Vehicle.VehicleType.SUV)
             self.assertNotEqual(vehicle.qr_code.name, old_qr_name)
@@ -333,18 +351,33 @@ class SecurityAndVerificationTests(TestCase):
         good_pin_resp = self.client.post(verify_url, {'pin': '1234'})
         self.assertRedirects(good_pin_resp, verify_url, fetch_redirect_response=False)
         self.assertIn('mall_gate_pin_token', self.client.cookies)
-        self.assertEqual(
-            self.client.cookies['mall_gate_pin_token']['max-age'],
-            60 * 60 * 24 * 365,
-        )
+        pin_cookie = self.client.cookies['mall_gate_pin_token']
+        self.assertEqual(pin_cookie['max-age'], 60 * 60 * 24 * 365)
+        self.assertEqual(pin_cookie['path'], '/')
+        self.assertEqual(pin_cookie['samesite'], 'Lax')
+        self.assertTrue(pin_cookie['httponly'])
 
-        verified_resp = self.client.get(verify_url)
+        # Works purely from cookie without any Django sessionid
+        cookie_only_client = self.client_class()
+        cookie_only_client.cookies['mall_gate_pin_token'] = pin_cookie.value
+        verified_resp = cookie_only_client.get(verify_url)
         self.assertEqual(verified_resp.status_code, 200)
         self.assertContains(verified_resp, 'AUTHORIZED SHOP VEHICLE')
         self.assertContains(verified_resp, 'Spice Bazaar')
+        self.assertContains(verified_resp, 'mall_gate_token_')
         self.assertEqual(ScanLog.objects.filter(vehicle=self.vehicle, scanned_by__isnull=True).count(), 1)
 
-        # Admin updates Gate PIN -> previous device cookie is invalidated
+        # Simulate Safari dropping cookies on cross-app launch -> localStorage gate_token auto-submits
+        old_token = SecurityPinConfig.get_active_config().make_cookie_token()
+        old_version = SecurityPinConfig.get_active_config().get_pin_version()
+        fresh_safari_client = self.client_class()
+        prompt_page = fresh_safari_client.get(verify_url)
+        self.assertContains(prompt_page, f"const pinVersion = '{old_version}';")
+        token_post = fresh_safari_client.post(verify_url, {'gate_token': old_token})
+        self.assertRedirects(token_post, verify_url, fetch_redirect_response=False)
+        self.assertIn('mall_gate_pin_token', fresh_safari_client.cookies)
+
+        # Admin updates Gate PIN -> previous device cookie AND old gate_token are invalidated
         admin_client = self.client_class()
         admin_client.login(username='admin_mgr', password='password123')
         pin_update = admin_client.post(
@@ -353,10 +386,14 @@ class SecurityAndVerificationTests(TestCase):
         )
         self.assertRedirects(pin_update, reverse('admin_dashboard'))
         self.assertEqual(SecurityPinConfig.get_active_config().pin, '5678')
+        self.assertNotEqual(SecurityPinConfig.get_active_config().get_pin_version(), old_version)
 
         reprompt_resp = self.client.get(verify_url)
         self.assertContains(reprompt_resp, 'Enter Security Gate PIN')
         self.assertNotContains(reprompt_resp, 'Spice Bazaar')
+
+        stale_token_resp = fresh_safari_client.post(verify_url, {'gate_token': old_token})
+        self.assertContains(stale_token_resp, 'Incorrect Security Gate PIN')
 
         # Entering new PIN authorizes again
         self.client.post(verify_url, {'pin': '5678'}, follow=True)

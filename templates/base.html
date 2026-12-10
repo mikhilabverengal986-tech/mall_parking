@@ -27,7 +27,6 @@
                             <a href="{% url 'register_shop' %}" class="text-sm font-medium text-slate-200 hover:text-white transition">Register Shop</a>
                             <a href="{% url 'manage_security' %}" class="text-sm font-medium text-slate-200 hover:text-white transition">Manage Security Staff</a>
                             <a href="{% url 'security_dashboard' %}" class="text-sm font-medium text-slate-200 hover:text-white transition">Plate Lookup</a>
-                            <a href="{% url 'admin:index' %}" class="text-sm font-medium text-slate-200 hover:text-white transition">Admin Panel</a>
                         {% elif user.profile.role == 'SECURITY' %}
                             <a href="{% url 'security_dashboard' %}" class="text-sm font-medium text-slate-200 hover:text-white transition">Scanner & Search</a>
                         {% endif %}
@@ -78,7 +77,6 @@
                     <a href="{% url 'register_shop' %}" class="block px-3 py-2 rounded-md text-base font-medium text-slate-200 hover:bg-slate-800 hover:text-white">Register Shop</a>
                     <a href="{% url 'manage_security' %}" class="block px-3 py-2 rounded-md text-base font-medium text-slate-200 hover:bg-slate-800 hover:text-white">Manage Security Staff</a>
                     <a href="{% url 'security_dashboard' %}" class="block px-3 py-2 rounded-md text-base font-medium text-slate-200 hover:bg-slate-800 hover:text-white">Plate Lookup</a>
-                    <a href="{% url 'admin:index' %}" class="block px-3 py-2 rounded-md text-base font-medium text-slate-200 hover:bg-slate-800 hover:text-white">Admin Panel</a>
                 {% elif user.profile.role == 'SECURITY' %}
                     <a href="{% url 'security_dashboard' %}" class="block px-3 py-2 rounded-md text-base font-medium text-slate-200 hover:bg-slate-800 hover:text-white">Scanner & Search</a>
                 {% endif %}

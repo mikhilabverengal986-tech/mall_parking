@@ -4,15 +4,16 @@
 
 {% block content %}
 <div class="max-w-md mx-auto mt-6">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div id="gate-pin-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="bg-slate-900 text-white px-6 py-5 text-center">
             <p class="text-xs font-semibold uppercase tracking-widest text-indigo-300">{{ MALL_NAME }} Security</p>
             <h1 class="text-xl font-extrabold mt-1">Enter Security Gate PIN</h1>
-            <p class="text-xs text-slate-300 mt-1">Enter the gate PIN once to authorize this device.</p>
+            <p id="gate-pin-subtitle" class="text-xs text-slate-300 mt-1">Enter the gate PIN once to authorize this device.</p>
         </div>
 
-        <form method="post" class="p-6 space-y-4">
+        <form id="gate-pin-form" method="post" class="p-6 space-y-4">
             {% csrf_token %}
+            <input type="hidden" id="gate-token-input" name="gate_token" value="">
 
             {% if error %}
                 <div class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm font-medium text-rose-700 text-center">
@@ -46,4 +47,76 @@
         </form>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    (function () {
+        const pinVersion = '{{ pin_version|escapejs }}';
+        const tokenKey = 'mall_gate_token_' + pinVersion;
+        const pinKey = 'mall_gate_pin_' + pinVersion;
+        const hasError = {{ error|yesno:"true,false" }};
+        const form = document.getElementById('gate-pin-form');
+        const pinInput = document.getElementById('gate-pin-input');
+        const tokenInput = document.getElementById('gate-token-input');
+        const subtitle = document.getElementById('gate-pin-subtitle');
+
+        function clearOldStorageKeys() {
+            try {
+                for (let i = localStorage.length - 1; i >= 0; i--) {
+                    const k = localStorage.key(i);
+                    if (k && (k.startsWith('mall_gate_token_') || k.startsWith('mall_gate_pin_'))) {
+                        if (k !== tokenKey && k !== pinKey) {
+                            localStorage.removeItem(k);
+                        }
+                    }
+                }
+            } catch (e) {}
+        }
+
+        clearOldStorageKeys();
+
+        if (hasError) {
+            try {
+                localStorage.removeItem(tokenKey);
+                localStorage.removeItem(pinKey);
+            } catch (e) {}
+        } else {
+            try {
+                const savedToken = localStorage.getItem(tokenKey);
+                const savedPin = localStorage.getItem(pinKey);
+                if (savedToken && form && tokenInput) {
+                    if (subtitle) {
+                        subtitle.textContent = 'Device recognized. Verifying pass...';
+                    }
+                    tokenInput.value = savedToken;
+                    if (pinInput) {
+                        pinInput.removeAttribute('required');
+                    }
+                    form.submit();
+                    return;
+                }
+                if (savedPin && form && pinInput) {
+                    if (subtitle) {
+                        subtitle.textContent = 'Device recognized. Verifying pass...';
+                    }
+                    pinInput.value = savedPin;
+                    form.submit();
+                    return;
+                }
+            } catch (e) {}
+        }
+
+        if (form && pinInput) {
+            form.addEventListener('submit', function () {
+                const entered = (pinInput.value || '').trim();
+                if (entered) {
+                    try {
+                        localStorage.setItem(pinKey, entered);
+                    } catch (e) {}
+                }
+            });
+        }
+    })();
+</script>
 {% endblock %}

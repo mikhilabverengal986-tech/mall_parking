@@ -1,7 +1,8 @@
+import hashlib
 import uuid
 
+from django.conf import settings
 from django.contrib.auth.models import User
-from django.core import signing
 from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -54,6 +55,7 @@ class Shop(models.Model):
     floor = models.CharField(max_length=50)
     owner_name = models.CharField(max_length=150)
     phone_number = models.CharField(max_length=20)
+    secondary_phone = models.CharField(max_length=20, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -153,19 +155,17 @@ class SecurityPinConfig(models.Model):
         config, _ = cls.objects.get_or_create(pk=1, defaults={'pin': '1234'})
         return config
 
-    def _expected_payload(self) -> str:
-        return f'gate_pin:{self.pk}:{self.pin}'
+    def get_pin_version(self) -> str:
+        """Return a short non-reversible hash of the active PIN for client storage keying."""
+        raw = f'{settings.SECRET_KEY}:gate-pin-version:{self.pk}:{self.pin}'.encode('utf-8')
+        return hashlib.sha256(raw).hexdigest()[:16]
 
     def make_cookie_token(self) -> str:
-        return signing.Signer(salt='mall-parking-gate-pin').sign(
-            self._expected_payload()
-        )
+        """Return a pure-hex signed token bound to the active PIN (safe for Safari cookies)."""
+        raw = f'{settings.SECRET_KEY}:gate-pin-cookie:{self.pk}:{self.pin}'.encode('utf-8')
+        return hashlib.sha256(raw).hexdigest()
 
     def is_valid_cookie(self, token: str | None) -> bool:
         if not token:
             return False
-        try:
-            unsigned = signing.Signer(salt='mall-parking-gate-pin').unsign(token)
-        except signing.BadSignature:
-            return False
-        return constant_time_compare(unsigned, self._expected_payload())
+        return constant_time_compare(token.strip(), self.make_cookie_token())
